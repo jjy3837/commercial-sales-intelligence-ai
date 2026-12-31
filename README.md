@@ -5,3 +5,7 @@
 
 - 데이터: 서울 열린데이터광장, 서울시 상권분석서비스(추정매출·점포·길단위인구·영역)를 가공
 - 실행: `pip install -r requirements.txt` 후 `streamlit run app.py`
+
+## AI에게 질문
+
+Streamlit 앱의 Settings → Secrets에 `GEMINI_API_KEY = "키"`를 입력하면 작동합니다.
