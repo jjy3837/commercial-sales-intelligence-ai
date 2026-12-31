@@ -22,6 +22,14 @@ def get_data():
     return load_dataset()
 
 
+def gemini_key():
+    """Streamlit Secrets 또는 환경변수의 키. 코드에는 키를 두지 않는다."""
+    try:
+        return st.secrets["GEMINI_API_KEY"]
+    except Exception:  # secrets 파일이 없거나 항목이 없는 경우
+        return os.environ.get("GEMINI_API_KEY")
+
+
 def ask_panel(where):
     """질문 입력과 답변. 메뉴 화면(where="page")과 떠 있는 단추의 창(where="popup")이 함께 쓴다."""
     st.caption("왼쪽에서 고른 조건의 계산 결과만 AI(Google Gemini)에 전달합니다. "
@@ -144,14 +152,6 @@ def takeaways(lines):
 def action_cards(*keys):
     city = df[(df["서비스_업종_코드"] == industry) & df["상권_구분_코드"].isin(f["types"])]
     insight_cards.render(insights.sales_insights(sel, base_q, comp_q, city), keys)
-
-
-def gemini_key():
-    """Streamlit Secrets 또는 환경변수의 키. 코드에는 키를 두지 않는다."""
-    try:
-        return st.secrets["GEMINI_API_KEY"]
-    except Exception:  # secrets 파일이 없거나 항목이 없는 경우
-        return os.environ.get("GEMINI_API_KEY")
 
 
 def opportunity_metrics():
