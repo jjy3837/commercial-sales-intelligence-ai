@@ -22,6 +22,48 @@ def get_data():
     return load_dataset()
 
 
+def ask_panel(where):
+    """질문 입력과 답변. 메뉴 화면(where="page")과 떠 있는 단추의 창(where="popup")이 함께 쓴다."""
+    st.caption("왼쪽에서 고른 조건의 계산 결과만 AI(Google Gemini)에 전달합니다. "
+               "질문과 답변은 Google 제품 개선에 쓰일 수 있으니 개인정보나 회사 기밀은 입력하지 마세요.")
+    context = assistant.build_context(df, industry, f["types"], f["districts"], f["area"], base_q, comp_q)
+    question = st.text_area("질문", max_chars=assistant.MAX_QUESTION, key=f"question_{where}",
+                            placeholder="예: 신규 거래처를 만들려면 어느 상권부터 방문해야 해?")
+    key = gemini_key()
+    if not key:
+        st.info("AI 키가 아직 설정되지 않아 질문 기능을 사용할 수 없습니다.")
+    used = st.session_state.get("asked", 0)
+    if st.button("질문하기", key=f"send_{where}") and key:
+        if not question.strip():
+            st.warning("질문을 입력해 주세요.")
+        elif used >= MAX_ASKS:
+            st.warning(f"한 번 접속에서는 {MAX_ASKS}번까지 질문할 수 있습니다.")
+        else:
+            try:
+                with st.spinner("답변을 만드는 중"):
+                    answer = assistant.ask(question, context, key)
+                st.session_state["answer"] = (question, answer, context)
+                st.session_state["asked"] = used + 1
+            except Exception as error:  # 네트워크·키·한도 오류를 화면에 표시
+                st.error(f"답변을 만들지 못했습니다: {error}")
+    if "answer" in st.session_state:
+        asked, answer, used_context = st.session_state["answer"]
+        st.subheader("답변")
+        st.caption(f"질문: {asked}")
+        st.markdown(answer)
+        st.caption("AI가 만든 답변이라 틀릴 수 있습니다. 아래 근거 데이터와 현장에서 확인해 주세요.")
+        odd = ai_strategy.unverified_numbers(answer, used_context)
+        if odd:
+            st.warning("근거 데이터에서 확인되지 않는 수치가 있습니다: " + ", ".join(odd))
+        with st.expander("답변의 근거 데이터"):
+            st.json(used_context)
+
+
+@st.dialog("AI에게 질문", width="large")
+def ask_dialog():
+    ask_panel("popup")
+
+
 try:
     df, quality = get_data()
 except (FileNotFoundError, ValueError) as error:
@@ -32,6 +74,10 @@ except (FileNotFoundError, ValueError) as error:
 f = sidebar.render(df)
 page, industry, base_q, comp_q = f["page"], f["industry"], f["base_q"], f["comp_q"]
 st.title("Commercial Sales Intelligence AI")
+if page != "AI에게 질문" and f["types"]:
+    with st.container(key="ai_fab"):   # 화면 오른쪽 아래에 고정(assets/styles.css)
+        if st.button("💬 AI에게 질문", type="primary"):
+            ask_dialog()
 if page == "이용 안내":
     guide.render()
     st.stop()
@@ -241,39 +287,7 @@ elif page == "영업 후보 상권":
         st.dataframe(opp.indicator_correlation(all_m, SMALL_STORES).round(2))
 
 elif page == "AI에게 질문":
-    st.caption("왼쪽에서 고른 조건의 계산 결과만 AI(Google Gemini)에 전달합니다. "
-               "질문과 답변은 Google 제품 개선에 쓰일 수 있으니 개인정보나 회사 기밀은 입력하지 마세요.")
-    context = assistant.build_context(df, industry, f["types"], f["districts"], f["area"], base_q, comp_q)
-    question = st.text_area("질문", max_chars=assistant.MAX_QUESTION,
-                            placeholder="예: 신규 거래처를 만들려면 어느 상권부터 방문해야 해?")
-    key = gemini_key()
-    if not key:
-        st.info("AI 키가 아직 설정되지 않아 질문 기능을 사용할 수 없습니다.")
-    used = st.session_state.get("asked", 0)
-    if st.button("질문하기") and key:
-        if not question.strip():
-            st.warning("질문을 입력해 주세요.")
-        elif used >= MAX_ASKS:
-            st.warning(f"한 번 접속에서는 {MAX_ASKS}번까지 질문할 수 있습니다.")
-        else:
-            try:
-                with st.spinner("답변을 만드는 중"):
-                    answer = assistant.ask(question, context, key)
-                st.session_state["answer"] = (question, answer, context)
-                st.session_state["asked"] = used + 1
-            except Exception as error:  # 네트워크·키·한도 오류를 화면에 표시
-                st.error(f"답변을 만들지 못했습니다: {error}")
-    if "answer" in st.session_state:
-        asked, answer, used_context = st.session_state["answer"]
-        st.subheader("답변")
-        st.caption(f"질문: {asked}")
-        st.markdown(answer)
-        st.caption("AI가 만든 답변이라 틀릴 수 있습니다. 아래 근거 데이터와 현장에서 확인해 주세요.")
-        odd = ai_strategy.unverified_numbers(answer, used_context)
-        if odd:
-            st.warning("근거 데이터에서 확인되지 않는 수치가 있습니다: " + ", ".join(odd))
-        with st.expander("답변의 근거 데이터"):
-            st.json(used_context)
+    ask_panel("page")
 
 elif page == "상권 지도":
     scored = narrow(scoring.score(opportunity_metrics()[1]))
