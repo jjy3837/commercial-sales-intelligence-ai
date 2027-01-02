@@ -171,7 +171,7 @@ if page == "요약":
                 "- **선정 기준**: 추천 목록 중 시장 매력도(매출 규모·성장률·유동인구)가 높은 순 10곳\n"
                 "- **현장 확인 사항**: 납품 가능성, 현재 거래처, 진열 공간")
     st.caption("현재 조건 기준이며 향후 성과를 예측하지 않습니다. 전체 목록은 영업 후보 상권 메뉴에 있습니다.")
-    scored = narrow(scoring.score(opportunity_metrics()[1]))
+    scored = narrow(scoring.recommend(opportunity_metrics()[1]))
     top = scored[scored["구분"] != ""].sort_values("시장 매력도", ascending=False).head(10)
     tables.market_table(top, "dashboard_top")
     if f["area"] is not None:
@@ -244,7 +244,7 @@ elif page == "소비자 분석":
 elif page == "영업 후보 상권":
     st.caption("조건에 맞는 방문 후보 상권을 선별합니다. 향후 성과를 예측하지 않습니다.")
     one, all_m = opportunity_metrics()
-    scored = scoring.score(all_m)
+    scored = scoring.recommend(all_m)
     shown = narrow(scored)
     listed, compared, search, bundle, environment, limits = st.tabs(
         ["추천 목록", "두 상권 비교", "조건 검색", "채널 묶음", "점포 환경", "한계"])
@@ -252,9 +252,6 @@ elif page == "영업 후보 상권":
         st.subheader(scoring.CORE)
         st.caption(f"매출 규모·성장률·유동인구를 합친 매력도가 상위 {scoring.TOP:.0%}인 상권")
         tables.market_table(shown[shown["구분"] == scoring.CORE], "core")
-        st.subheader(scoring.FOUND)
-        st.caption("대형 상권은 아니지만 지표 2개 이상이 상위인 상권. 과거에는 1년 뒤 매출 증가 비율이 평균보다 낮은 편이었습니다.")
-        tables.market_table(shown[shown["구분"] == scoring.FOUND], "discovery")
     with compared:
         best = shown[shown["구분"] != ""].sort_values("시장 매력도", ascending=False)["상권_코드"].head(2).tolist()
         compare.render(all_m, df[(df["서비스_업종_코드"] == industry) & (df["기준_년분기_코드"] == base_q)], best)
@@ -279,8 +276,10 @@ elif page == "영업 후보 상권":
         st.caption("점수가 아닌 진단값입니다. 점포 수·밀도는 점주 간 경쟁이며 음료 공급사 간 경쟁이 아닙니다.")
         tables.diagnosis_table(shown, "diagnosis")
     with limits:
-        st.markdown("14개 시점 과거 검증에서 두 목록 모두 성장 예측 기준을 통과하지 못했습니다. "
+        st.markdown("14개 시점 과거 검증에서 추천 목록은 성장 예측 기준을 통과하지 못했습니다. "
                     "방문 후보를 선별하는 용도로만 활용하세요.")
+        st.markdown("규모는 작지만 지표가 상승한 상권을 고르던 '중소 상권' 목록은 추천에서 뺐습니다. 과거 검증에서 세 업종 모두 "
+                    "1년 뒤 매출이 늘어난 비율이 전체 평균보다 낮았고, 분기 매출이 급변한 상권이 많았기 때문입니다.")
         st.markdown("**단순 점포 수 순위와의 겹침**")
         st.dataframe(validation.baseline_overlap(scored).round(1), hide_index=True)
         st.markdown("**지표 간 상관관계**")
@@ -290,12 +289,13 @@ elif page == "AI에게 질문":
     ask_panel("page")
 
 elif page == "상권 지도":
-    scored = narrow(scoring.score(opportunity_metrics()[1]))
+    scored = narrow(scoring.recommend(opportunity_metrics()[1]))
     points = scored[scored["구분"] != ""]
     if "위도" in points.columns:
         points = points.dropna(subset=["위도", "경도"])
     if "위도" not in points.columns or points.empty:
-        st.info("지도에 표시할 상권이 없습니다.")
+        st.info("선택한 조건에는 추천 기준을 만족하는 상권이 없습니다. "
+                "'시장 분석' 화면의 '개별 상권 시장 규모' 표에서 매출이 큰 상권부터 살펴보세요.")
     else:
         st.caption(f"추천 상권 {len(points):,}곳의 중심 위치입니다. 점에 마우스를 올리면 선정 근거가 표시됩니다.")
         charts.area_map(points)

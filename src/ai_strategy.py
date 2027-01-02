@@ -9,7 +9,7 @@ import pandas as pd
 from .channels import CHANNELS
 from .competition_analysis import summarize
 from .config import HOURS, INDUSTRIES, Q, SMALL_STORES, quarter_label
-from .consumer_analysis import SPECS, shares
+from .consumer_analysis import SPECS, shares, standout_ages
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
 
@@ -78,6 +78,10 @@ def build_facts(df, area_code: int, industry: str, base_q: int, comp_q: int) -> 
                 "항목": [{"구분": r["구분"], "매출(%)": _round(r["매출 비중(%)"]),
                         "유동인구(%)": _round(r["유동인구 비중(%)"])} for _, r in table.iterrows()],
             }
+        city = df[(df[Q] == base_q) & (df["서비스_업종_코드"] == industry)]
+        facts["서울 평균보다 뚜렷하게 높은 연령대"] = [
+            {"구분": r["구분"], "매출(%)": _round(r["비중"]), "서울 평균(%)": _round(r["서울 비중"])}
+            for _, r in standout_ages(cur, city).iterrows()]
     else:
         facts["주의"].append("이 상권·업종의 추정매출 데이터가 없음")
     if now["점포 수"] < SMALL_STORES:
@@ -146,13 +150,11 @@ def rule_based_report(f: dict) -> str:
     if f["분기 추정매출(원)"] is not None:
         ideas.append(f"- 시장 변화 확인: 이번 분기 신규 개업 {f['개업 점포 수']}곳, 폐점 {f['폐업 점포 수']}곳입니다. "
                      "유불리는 이 수치만으로 판단하지 않습니다. 확인할 것: 현장에서 업종 전환·신규 점포 확인.")
-    age = f.get("연령대 비중")
-    if age:
-        items = [i for i in age["항목"] if i["매출(%)"] is not None]
-        if items:
-            top = max(items, key=lambda i: i["매출(%)"])
-            ideas.append(f"- 고객층(점포 전체 매출 기준이며 음료 구매자는 아님): 매출 비중이 가장 큰 {top['구분']}({top['매출(%)']}%)에 맞춘 음료 구성·판촉물을 제안합니다. "
-                         "확인할 것: 일부 거래처 시범 납품 후 재주문율.")
+    ages = f.get("서울 평균보다 뚜렷하게 높은 연령대")
+    if ages:
+        top = ages[0]
+        ideas.append(f"- 고객층(점포 전체 매출 기준이며 음료 구매자는 아님): {top['구분']}의 매출 비중({top['매출(%)']}%)이 서울 같은 업종 평균({top['서울 평균(%)']}%)보다 높습니다. 이에 맞춘 음료 구성·판촉물을 제안합니다. "
+                     "확인할 것: 일부 거래처 시범 납품 후 재주문율.")
     times = f.get("시간대 비중")
     if times:
         items = [i for i in times["항목"] if i["매출(%)"] is not None]

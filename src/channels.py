@@ -23,7 +23,7 @@ def territory(df: pd.DataFrame, types: list[str], base_q: int, comp_q: int) -> p
     for code, info in CHANNELS.items():
         m = opp.metrics(df, code, types, base_q, comp_q)
         m = m[[AREA, "상권_코드_명", "상권_구분_코드_명", "자치구_코드_명", "전체_점포_수"]].merge(
-            scoring.score(m)[[AREA, "구분"]], on=AREA, how="left")
+            scoring.recommend(m)[[AREA, "구분"]], on=AREA, how="left")
         parts.append(m.assign(채널=info["채널"]))
     long = pd.concat(parts, ignore_index=True)
     if long.empty:
@@ -36,8 +36,7 @@ def territory(df: pd.DataFrame, types: list[str], base_q: int, comp_q: int) -> p
         if name not in out:
             out[name] = float("nan")
     out["관련 점포 합계"] = out[names].sum(axis=1, min_count=1)
-    for column, label in [("규모·성장 채널", scoring.CORE), ("지표 상승 채널", scoring.FOUND)]:
-        hit = long[long["구분"] == label].groupby(AREA)["채널"].agg(list)
-        out[column] = hit.map(", ".join).reindex(out.index).fillna("")
-        out[f"{column} 수"] = hit.map(len).reindex(out.index).fillna(0).astype(int)
-    return out.reset_index().sort_values(["규모·성장 채널 수", "지표 상승 채널 수", "관련 점포 합계"], ascending=False)
+    hit = long[long["구분"] == scoring.CORE].groupby(AREA)["채널"].agg(list)
+    out["규모·성장 채널"] = hit.map(", ".join).reindex(out.index).fillna("")
+    out["규모·성장 채널 수"] = hit.map(len).reindex(out.index).fillna(0).astype(int)
+    return out.reset_index().sort_values(["규모·성장 채널 수", "관련 점포 합계"], ascending=False)

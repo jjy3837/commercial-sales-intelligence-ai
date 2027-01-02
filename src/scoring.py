@@ -12,7 +12,7 @@ from .config import SMALL_STORES
 
 ATTRACT = {"매출 규모": "당월_매출_금액", "매출 성장률": "매출 성장률(%)", "유동인구": "총_유동인구_수"}
 SIGNALS = {"매출 성장률": "매출 성장률(%)", "점포당 매출": "점포당 매출", "유동인구 증감률": "유동인구 증감률(%)"}
-CORE, FOUND = "규모·성장 상위", "중소 상권 지표 상승"
+CORE, FOUND = "규모·성장 상위", "중소 상권 지표 상승"   # FOUND는 추천에서 제외. 과거 검증용으로만 계산한다
 TOP = 0.20          # 규모·성장 상위: 매력도 상위 비율 / 지표 상승: 제외할 규모 상위 비율
 SIGNAL_TOP = 0.30   # 지표 상승 판정: 같은 상권 유형 안 상위 비율
 DRAWS = 500
@@ -34,6 +34,18 @@ def _reason_found(r):
     if r["전체_점포_수"] < 10:
         text += " · 점포가 10개 미만이라 증감률이 크게 나올 수 있음"
     return text
+
+
+def recommend(m: pd.DataFrame) -> pd.DataFrame:
+    """화면과 AI에 쓰는 추천 결과. 규모·성장 상위만 남긴다.
+
+    중소 상권 지표 상승은 과거 검증에서 세 업종 모두 1년 뒤 증가 비율이 전체 평균보다 낮았고,
+    분기 매출이 급변한 상권이 많아 추천에서 뺐다(README 참고).
+    """
+    d = score(m)
+    found = d["구분"] == FOUND
+    d.loc[found, ["구분", "선정 이유"]] = ""
+    return d
 
 
 def score(m: pd.DataFrame) -> pd.DataFrame:

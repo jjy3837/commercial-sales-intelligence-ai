@@ -55,7 +55,7 @@ def build_context(df, industry, types, districts, area, base_q, comp_q) -> dict:
          "표": [] if c["table"] is None else json.loads(c["table"].to_json(orient="records", force_ascii=False))}
         for c in cards.values()
     ]
-    scored = scoring.score(opp.metrics(df, industry, types, base_q, comp_q))
+    scored = scoring.recommend(opp.metrics(df, industry, types, base_q, comp_q))
     if districts:
         scored = scored[scored["자치구_코드_명"].isin(districts)]
     if area is not None:

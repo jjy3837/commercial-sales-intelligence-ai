@@ -30,7 +30,8 @@ def _show(view, key):
 
 def market_table(data, key):
     if data.empty:
-        st.info("해당하는 상권이 없습니다.")
+        st.info("선택한 조건에는 추천 기준을 만족하는 상권이 없습니다. "
+                "'시장 분석' 화면의 '개별 상권 시장 규모' 표에서 매출이 큰 상권부터 살펴보세요.")
         return
     columns = ["상권_코드_명", "자치구_코드_명", "구분", "전체_점포_수", "선정 이유"]
     view = data[columns].rename(columns=NAMES)
@@ -45,7 +46,7 @@ def diagnosis_table(data, key):
 
 def territory_table(data, key):
     view = data[["상권_코드_명", "상권_구분_코드_명", "자치구_코드_명", "편의점", "카페", "한식당", "관련 점포 합계",
-                 "규모·성장 채널", "지표 상승 채널"]].rename(columns=NAMES)
+                 "규모·성장 채널"]].rename(columns=NAMES)
     view = view.astype({c: "Int64" for c in ["편의점", "카페", "한식당", "관련 점포 합계"]})
     st.dataframe(view, hide_index=True, width="stretch", column_config=_commas(view))
     st.download_button("CSV 내려받기", view.to_csv(index=False).encode("utf-8-sig"),

@@ -214,14 +214,15 @@ def sales_insights(sel, base_q, comp_q, city=None):
              "시간 구간의 길이가 달라 1시간당 결제 비중이 큰 순서로 골랐습니다.",
              table=pd.DataFrame({"시간대": [f"{i}시" for i in top.index], "결제 비중(%)": top.round(1).to_numpy()}))
 
-    age = cons.shares(cur, "연령대")[0].set_index("구분")
-    gap = (age["매출 비중(%)"] - age["유동인구 비중(%)"]).dropna()
-    if len(gap) and gap.max() >= 3:
-        name = gap.idxmax()
-        paid, passed = age.loc[name, "매출 비중(%)"], age.loc[name, "유동인구 비중(%)"]
-        card("target", "판촉 대상 제안", f"{name}를 판촉 시험 대상으로 검토할 만합니다. 유동인구의 {age.loc[name, '유동인구 비중(%)']:.0f}%인데 결제 금액의 {age.loc[name, '매출 비중(%)']:.0f}%를 차지합니다.",
-             f"{name} 결제 비중", f"{paid:.0f}%",
+    whole = (sel if city is None else city)
+    ages = cons.standout_ages(cur, whole[whole["기준_년분기_코드"] == base_q])
+    if len(ages):
+        top = ages.iloc[0]
+        name = top["구분"]
+        card("target", "판촉 대상 제안",
+             f"{name}를 판촉 시험 대상으로 검토할 만합니다. {name}의 결제 비중과 점포당 결제 금액이 모두 서울 평균보다 높습니다.",
+             f"{name} 결제 비중", f"{top['비중']:.0f}%",
              [f"**{name}** 대상 제품·판촉을 일부 거래처에서 소규모로 시험"],
-             f"유동인구 비중 {passed:.0f}%보다 {paid - passed:.0f}%포인트 높음. 점포 전체 결제 기준이며 음료 선호는 아닙니다.",
-             data="추정매출·유동인구")
+             f"서울 같은 업종 평균 {top['서울 비중']:.0f}%보다 {top['차이']:.0f}%포인트 높고, "
+             f"점포당 금액은 {top['점포당 배수']:.1f}배입니다. 점포 전체 결제 기준이며 음료 선호는 아닙니다.")
     return out
